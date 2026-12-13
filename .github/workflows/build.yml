@@ -1,0 +1,55 @@
+name: Build IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Descomprimir proyecto
+        run: |
+          mkdir -p proyecto
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No se encontró el ZIP del proyecto"
+            exit 1
+          fi
+
+          unzip -o "$ZIP_FILE" -d proyecto
+
+      - name: Compilar 3106
+        run: |
+          cd proyecto/3106-main
+
+          xcodebuild \
+            -project ThreeOneOSSix.xcodeproj \
+            -scheme 3106 \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Crear IPA
+        run: |
+          cd proyecto/3106-main
+
+          mkdir -p Payload
+
+          cp -R build/Build/Products/Release-iphoneos/3106.app Payload/
+
+          zip -r 3106.ipa Payload
+
+      - name: Subir IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3106-IPA
+          path: proyecto/3106-main/3106.ipa
